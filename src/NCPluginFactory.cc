@@ -80,15 +80,13 @@ NC::Priority
 NCP::PluginFactory::query( const NC::FactImpl::ScatterRequest& cfg ) const
 {
   //Must return value >0 if we should do something, and a value higher than
-  //100 means that we take precedence over the standard NCrystal factory:
-  if ( cfg.get_inelas()=="none"
-       || cfg.get_inelas()=="0"
-       || cfg.get_inelas()=="false"
-       || cfg.get_inelas()=="sterile" )
-    return NC::Priority::Unable;//inelastic disabled, never do anything.
+  //100 means that we take precedence over the standard NCrystal factory.
+  //
+  //Note that we must take over even when inelas is disabled (e.g. by
+  //"comp=coh_elas"), since our model also contains the (quasi-)elastic
+  //scattering, which must then not be added by the standard factory.
 
-  //Ok, we might be applicable. Load input data and check if is something we
-  //want to handle:
+  //Load input data and check if is something we want to handle:
   if ( ! PhysicsModel::isApplicable( cfg.info() ) )
     return NC::Priority::Unable;
 
@@ -100,7 +98,20 @@ NCP::PluginFactory::query( const NC::FactImpl::ScatterRequest& cfg ) const
 NC::ProcImpl::ProcPtr
 NCP::PluginFactory::produce( const NC::FactImpl::ScatterRequest& cfg ) const
 {
-  //Ok, we are selected as the provider! First create our own scatter model:
+  //Ok, we are selected as the provider! Our model provides the complete
+  //(coherent+incoherent, elastic+inelastic) scattering of the liquid, and is
+  //labelled as the "inelas" component. So the standard elastic components are
+  //always disabled, and our model is only added if inelas is enabled:
+
+  auto sc_std = globalCreateScatter( cfg.modified("inelas=0;incoh_elas=0;coh_elas=0") );
+
+  if ( cfg.get_inelas()=="none"
+       || cfg.get_inelas()=="0"
+       || cfg.get_inelas()=="false"
+       || cfg.get_inelas()=="sterile" )
+    return sc_std;//inelastic disabled, only return remaining physics (if any).
+
+  //Create our own scatter model:
 
 #if NCRYSTAL_VERSION >= 4004007
   const int knllux = cfg.get_knllux();
@@ -112,13 +123,6 @@ NCP::PluginFactory::produce( const NC::FactImpl::ScatterRequest& cfg ) const
                                                                cfg.get_vdoslux(),
                                                                knllux ) );
 
-  //Now we just need to combine this with all the other physics
-  //(i.e. Bragg+inelastic).  So ask the framework to set this up, except for
-  //incoherent-elastic physics of course since we are now dealing with that
-  //ourselves:
-
-  auto sc_std = globalCreateScatter( cfg.modified("inelas=0;incoh_elas=0;coh_elas=0") );
-
-  //Combine and return:
+  //Combine with any other physics (e.g. SANS) and return:
   return combineProcs( sc_std, sc_ourmodel );
 }
