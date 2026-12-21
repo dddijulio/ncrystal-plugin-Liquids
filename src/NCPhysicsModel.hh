@@ -64,13 +64,15 @@ namespace NCPluginNamespace {
     //cutoff:
     PhysicsModel(  std::unordered_map<std::string, LiquidInfo> liquid_data, const NC::Info&, int vdoslux = 3, int knllux = -1 );
 
-    //Provide cross sections for a given neutron:
-    double calcCrossSection( double neutron_ekin ) const;
+    //Provide cross sections for a given neutron (cache is the CachePtr of the
+    //calling process):
+    double calcCrossSection( NC::CachePtr& cache, double neutron_ekin ) const;
 
     //Sample scattering event (rng is random number stream). Results are given
     //as the final ekin of the neutron and scat_mu which is cos(scatter_angle).
     struct ScatEvent { double ekin_final, mu; };
-    ScatEvent sampleScatteringEvent( NC::RNG& rng, double neutron_ekin ) const;
+    ScatEvent sampleScatteringEvent( NC::CachePtr& cache, NC::RNG& rng,
+                                     double neutron_ekin ) const;
 
      
     //NC::SABData convoluteSABData(const NC::SABData& sabdata, const NC::DI_VDOS* di_vdos, double c_diff, double wt_diff);
@@ -81,7 +83,7 @@ namespace NCPluginNamespace {
     double m_wt;
     double m_wt_solid;
     std::unordered_map<std::string, LiquidInfo> m_liquid_data;
-    std::shared_ptr<NC::Scatter> m_proc;
+    std::shared_ptr<const NC::ProcImpl::Process> m_proc;
   
   };
 

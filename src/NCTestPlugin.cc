@@ -188,6 +188,33 @@ void NCP::customPluginTest()
 
   NCPLUGIN_MSG("Sampling sanity checks passed");
 
+  //Sampling must only use the RNG of the scatter object, so two objects with
+  //identically seeded RNGs give the same events, even when interleaved:
+  NCPLUGIN_MSG("Checking reproducibility of sampled scattering events");
+  auto cloneSeeded = []( NC::Scatter& sc )
+  {
+    auto producer = NC::makeSO<NC::RNGProducer>( NC::createBuiltinRNG( 123 ) );
+    return sc.clone( producer, NC::createBuiltinRNG( 456 ) );
+  };
+  for ( const auto& testcase : testcases ) {
+    auto scatter = NC::createScatter( std::string("plugins::Liquids/")
+                                      + testcase.material );
+    auto sc1 = cloneSeeded( scatter );
+    auto sc2 = cloneSeeded( scatter );
+    for ( const auto& energy : energies ) {
+      for ( unsigned i = 0; i < nsamples; ++i ) {
+        auto ev1 = sc1.sampleScatterIsotropic( NC::NeutronEnergy{ energy } );
+        auto ev2 = sc2.sampleScatterIsotropic( NC::NeutronEnergy{ energy } );
+        if ( ev1.ekin.dbl() != ev2.ekin.dbl() || ev1.mu.dbl() != ev2.mu.dbl() ) {
+          NCPLUGIN_MSG( "Reproducibility check failed for "
+                        << testcase.material << " at E=" << energy << " eV" );
+          nc_assert_always( false );
+        }
+      }
+    }
+  }
+  NCPLUGIN_MSG("Sampling reproducibility checks passed");
+
   const double specialfunc_abs_tol = 1.0e-12;
   const double specialfunc_rel_tol = 1.0e-6;
 

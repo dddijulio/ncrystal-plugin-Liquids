@@ -651,25 +651,21 @@ NCP::PhysicsModel::PhysicsModel( std::unordered_map<std::string, LiquidInfo> liq
     }
    }
 
-  NC::ProcImpl::ProcPtr procptr = NC::ProcImpl::ProcComposition::consumeAndCombine( std::move(components), NC::ProcessType::Scatter );
-
-  auto rngproducer = NC::getDefaultRNGProducer();
-  auto rng = rngproducer->produce();
-
-  m_proc = std::make_shared<NC::Scatter>( std::move(rngproducer), std::move(rng), std::move(procptr));
+  m_proc = NC::ProcImpl::ProcComposition::consumeAndCombine( std::move(components), NC::ProcessType::Scatter );
 }
 
-double NCP::PhysicsModel::calcCrossSection( double neutron_ekin ) const
+double NCP::PhysicsModel::calcCrossSection( NC::CachePtr& cache,
+                                            double neutron_ekin ) const
 {
-  return m_proc->crossSectionIsotropic(NC::NeutronEnergy{neutron_ekin}).dbl();
+  return m_proc->crossSectionIsotropic(cache, NC::NeutronEnergy{neutron_ekin}).dbl();
 }
 
 NCP::PhysicsModel::ScatEvent
-NCP::PhysicsModel::sampleScatteringEvent( NC::RNG& rng,
+NCP::PhysicsModel::sampleScatteringEvent( NC::CachePtr& cache, NC::RNG& rng,
                                           double neutron_ekin ) const
 {
   ScatEvent result;
-  auto res = m_proc->sampleScatterIsotropic(NC::NeutronEnergy{neutron_ekin});
+  auto res = m_proc->sampleScatterIsotropic(cache, rng, NC::NeutronEnergy{neutron_ekin});
   result.ekin_final = res.ekin.dbl();
   result.mu = res.mu.dbl();
   return result;

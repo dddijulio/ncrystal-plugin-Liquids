@@ -21,6 +21,7 @@
 
 #include "NCPluginFactory.hh"
 #include "NCPhysicsModel.hh"
+#include "NCScatterCache.hh"
 
 namespace NCPluginNamespace {
 
@@ -35,27 +36,28 @@ namespace NCPluginNamespace {
       return NCPLUGIN_NAME_CSTR "Model";
     }
 
-    PluginScatter( PhysicsModel && pm ) : m_pm(std::move(pm)) {}
+    PluginScatter( std::shared_ptr<const PhysicsModel> pm ) : m_pm(std::move(pm)) {}
 
     NC::CrossSect
-    crossSectionIsotropic( NC::CachePtr&,
+    crossSectionIsotropic( NC::CachePtr& cache,
                            NC::NeutronEnergy ekin ) const override
     {
-      return NC::CrossSect{ m_pm.calcCrossSection(ekin.dbl()) };
+      //The PhysicsModel wraps a single process, which can use our cache:
+      return NC::CrossSect{ m_pm->calcCrossSection(cache, ekin.dbl()) };
     }
 
     NC::ScatterOutcomeIsotropic
-    sampleScatterIsotropic( NC::CachePtr&,
+    sampleScatterIsotropic( NC::CachePtr& cache,
                             NC::RNG& rng,
                             NC::NeutronEnergy ekin ) const override
     {
-      auto outcome = m_pm.sampleScatteringEvent( rng, ekin.dbl() );
+      auto outcome = m_pm->sampleScatteringEvent( cache, rng, ekin.dbl() );
       return { NC::NeutronEnergy{outcome.ekin_final},
                NC::CosineScatAngle{outcome.mu} };
     }
 
   private:
-    PhysicsModel m_pm;
+    std::shared_ptr<const PhysicsModel> m_pm;
   };
 
 }
@@ -119,9 +121,9 @@ NCP::PluginFactory::produce( const NC::FactImpl::ScatterRequest& cfg ) const
   const int knllux = -1;
 #endif
   auto sc_ourmodel
-    = NC::makeSO<PluginScatter>( PhysicsModel::createFromInfo( cfg.info(),
-                                                               cfg.get_vdoslux(),
-                                                               knllux ) );
+    = NC::makeSO<PluginScatter>( cachedPhysicsModel( cfg.info(),
+                                                     cfg.get_vdoslux(),
+                                                     knllux ) );
 
   //Combine with any other physics (e.g. SANS) and return:
   return combineProcs( sc_std, sc_ourmodel );
