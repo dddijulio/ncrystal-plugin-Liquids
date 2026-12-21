@@ -39,18 +39,19 @@ namespace NCPluginNamespace {
     PluginScatter( std::shared_ptr<const PhysicsModel> pm ) : m_pm(std::move(pm)) {}
 
     NC::CrossSect
-    crossSectionIsotropic( NC::CachePtr&,
+    crossSectionIsotropic( NC::CachePtr& cache,
                            NC::NeutronEnergy ekin ) const override
     {
-      return NC::CrossSect{ m_pm->calcCrossSection(ekin.dbl()) };
+      //The PhysicsModel wraps a single process, which can use our cache:
+      return NC::CrossSect{ m_pm->calcCrossSection(cache, ekin.dbl()) };
     }
 
     NC::ScatterOutcomeIsotropic
-    sampleScatterIsotropic( NC::CachePtr&,
+    sampleScatterIsotropic( NC::CachePtr& cache,
                             NC::RNG& rng,
                             NC::NeutronEnergy ekin ) const override
     {
-      auto outcome = m_pm->sampleScatteringEvent( rng, ekin.dbl() );
+      auto outcome = m_pm->sampleScatteringEvent( cache, rng, ekin.dbl() );
       return { NC::NeutronEnergy{outcome.ekin_final},
                NC::CosineScatAngle{outcome.mu} };
     }
